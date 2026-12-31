@@ -74,9 +74,9 @@ class FeatureCache:
         if not p.exists():
             return None
         try:
-            tensor = torch.load(p, map_location="cpu")
+            tensor = torch.load(p, map_location="cpu", weights_only=True)
         except Exception:
-            return None  # corrupt / partial write -> treat as a miss
+            return None  # corrupt / unsafe / partial write -> treat as a miss
         try:
             os.utime(p, None)  # bump mtime so frequently-used entries survive eviction (LRU)
         except OSError:
@@ -98,7 +98,12 @@ class FeatureCache:
         """
         if self.max_bytes <= 0:
             return
-        files = [(p, p.stat()) for p in self.dir.glob("*.pt")]
+        files = []
+        for p in self.dir.glob("*.pt"):
+            try:
+                files.append((p, p.stat()))
+            except OSError:
+                continue
         total = sum(st.st_size for _, st in files)
         if total <= self.max_bytes:
             return

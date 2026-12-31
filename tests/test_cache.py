@@ -15,6 +15,24 @@ def test_cache_roundtrip(tmp_path):
     assert cache.get("missing") is None
 
 
+def test_cache_get_uses_weights_only(tmp_path, monkeypatch):
+    cache = FeatureCache(str(tmp_path))
+    t = torch.randn(2, 4)
+    cache.put("safe", t)
+
+    seen = {}
+    real_load = torch.load
+
+    def spy_load(*args, **kwargs):
+        seen.update(kwargs)
+        return real_load(*args, **kwargs)
+
+    monkeypatch.setattr(torch, "load", spy_load)
+    got = cache.get("safe")
+    assert got is not None and torch.equal(got, t)
+    assert seen.get("weights_only") is True
+
+
 def test_make_key_sensitivity():
     base = dict(image_bytes=b"img", model_id="m", img_size=224, resize_mode="squash", layers=[1, 2])
     k0 = make_key(**base)
