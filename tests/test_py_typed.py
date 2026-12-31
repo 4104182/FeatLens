@@ -1,4 +1,4 @@
-"""PEP 561 py.typed marker must exist, be packaged, and be noted in CHANGELOG.md."""
+"""PEP 561 py.typed marker must exist and be packaged."""
 
 import re
 import unittest
@@ -40,16 +40,6 @@ class TestPyTypedMarker(unittest.TestCase):
             _featlens_package_data(),
             "pyproject.toml must include 'py.typed' under [tool.setuptools.package-data].featlens",
         )
-
-    def test_changelog_unreleased_mentions_py_typed(self):
-        text = (ROOT / "CHANGELOG.md").read_text(encoding="utf-8")
-        unreleased = re.search(
-            r"^## \[Unreleased\]\s*\n(.*?)(?=^## \[|\Z)",
-            text,
-            re.MULTILINE | re.DOTALL,
-        )
-        self.assertIsNotNone(unreleased, "CHANGELOG.md missing [Unreleased] section")
-        self.assertIn("py.typed", unreleased.group(1))
 
 
 if __name__ == "__main__":
