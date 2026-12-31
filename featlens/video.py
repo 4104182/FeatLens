@@ -95,6 +95,7 @@ def video(
     interpolation_size: int = 224,
     share_pca: bool = True,
     return_data: bool = False,
+    dtype: str | torch.dtype = "float32",
 ):
     """Render per-frame feature maps for a clip as a filmstrip PNG and an animated GIF.
 
@@ -102,7 +103,8 @@ def video(
     With ``method="pca"`` and ``share_pca=True`` (the default), one PCA basis is fit per layer
     across *all* frames so the colors stay consistent over time and motion is readable; set
     ``share_pca=False`` for an independent per-frame basis. Returns the filmstrip path (or, with
-    ``return_data=True``, a dict including ``frames_rgb``).
+    ``return_data=True``, a dict including ``frames_rgb``). ``dtype="bfloat16"`` or ``"float16"``
+    runs the model under autocast to save memory (see :class:`featlens.FeatureExtractor`).
     """
     ex = FeatureExtractor(
         model,
@@ -110,6 +112,7 @@ def video(
         img_size=img_size,
         pretrained=pretrained,
         resize_mode=resize_mode,
+        dtype=dtype,
     )
     dev = torch.device(device or ("cuda" if torch.cuda.is_available() else "cpu"))
     ex.model.to(dev)

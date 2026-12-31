@@ -44,6 +44,7 @@ def make_key(
     resize_mode: str,
     layers: Sequence[int],
     pretrained: bool = True,
+    dtype: str = "float32",
 ) -> str:
     """Stable sha1 over everything that determines the extracted feature stack."""
     h = hashlib.sha1()
@@ -52,6 +53,8 @@ def make_key(
     h.update(str(model_id).encode())
     h.update(f"|{int(img_size)}|{resize_mode}|{int(pretrained)}|".encode())
     h.update(",".join(str(int(x)) for x in sorted(layers)).encode())
+    if dtype != "float32":  # float32 keys stay as before, so existing caches remain valid
+        h.update(f"|{dtype}".encode())
     return h.hexdigest()
 
 

@@ -54,6 +54,7 @@ def correspond(
     arrows: bool = True,
     return_data: bool = False,
     out: str | Path | None = None,
+    dtype: str | torch.dtype = "float32",
 ):
     """Render seed-patch correspondence between two images, as three panels.
 
@@ -66,6 +67,7 @@ def correspond(
     matches are filtered to **cycle-consistent** ones — a match patch in B whose own nearest
     neighbour back in A is the seed patch. Returns the saved path (if ``out``) or the figure; with
     ``return_data=True`` returns a dict of the similarity maps, seeds, matches and mutual flags.
+    ``dtype="bfloat16"`` or ``"float16"`` runs the model under autocast to save memory.
     """
     from PIL import Image
 
@@ -74,7 +76,12 @@ def correspond(
         model
         if isinstance(model, FeatureExtractor)
         else FeatureExtractor(
-            model, layers=[layer], img_size=img_size, pretrained=pretrained, resize_mode=resize_mode
+            model,
+            layers=[layer],
+            img_size=img_size,
+            pretrained=pretrained,
+            resize_mode=resize_mode,
+            dtype=dtype,
         )
     )
     ex.model.to(dev)

@@ -200,6 +200,18 @@ featlens --models dino_vitb16 --images wide.jpg --resize-mode pad --img-size 448
 (`FeatureGrid(interpolation_size=…)` is separate — it only upscales the rendered tiles, not the
 model input.)
 
+## <img src="https://raw.githubusercontent.com/turhancan97/FeatLens/main/assets/icon-48.png" height="22" alt=""> Precision (`dtype`)
+
+Large backbones at high resolution run about 4× faster on a GPU with `dtype="bfloat16"` (or
+`"float16"`, or `--dtype` on the CLI). The forward pass runs under `torch.autocast`, and the
+features are cast back to float32, so the maps look the same as in float32:
+
+```python
+ll.visualize("dinov2_vitl14", "img.jpg", layers=[5, 11, 23], img_size=1022, dtype="bfloat16")
+```
+
+Measurements and caveats are in the [usage docs](https://turhancan97.github.io/FeatLens/usage/#precision-dtype).
+
 ## <img src="https://raw.githubusercontent.com/turhancan97/FeatLens/main/assets/icon-48.png" height="22" alt=""> Model sources
 
 | Source | How to pass it | Needs |
