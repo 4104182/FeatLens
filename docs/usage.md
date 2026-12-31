@@ -131,8 +131,16 @@ On an RTX 4090 at 1022 px, one image (DINOv2 ViT-B/14 and ViT-L/14):
 The rendered maps look the same. A few patches can differ more (the lowest per-patch cosine was
 0.975 with bfloat16), so colors may shift slightly at region borders. Memory savings are modest,
 because the weights stay in float32. `bfloat16` is the safer choice; `float16` is a little more
-precise but can overflow on models with very large activations. On CPU, lower precision is
-supported (`bfloat16` works best) but rarely faster.
+precise but can overflow on models with very large activations.
+
+!!! note
+    - **Older GPUs** without bfloat16 support (V100, T4) raise an error with `dtype="bfloat16"`;
+      use `dtype="float16"` there.
+    - **On CPU**, use `bfloat16`. It is rarely faster than float32, and with older PyTorch
+      (before about 2.4) CPU `float16` falls back to float32 with a warning.
+    - A **`FeatureExtractor` you pass in** keeps the `dtype` it was created with; the `dtype=`
+      argument of `FeatureGrid`, `correspond` or `attention` only applies to models they load
+      themselves, as with `img_size` and `layers`.
 
 ## Layers
 
