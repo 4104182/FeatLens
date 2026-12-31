@@ -23,7 +23,7 @@ from einops import rearrange
 
 from . import methods
 from .cache import FeatureCache, make_key
-from .extractor import FeatureExtractor
+from .extractor import FeatureExtractor, resolve_dtype
 from .pca import fit_pca_stats, get_pca_map
 
 ModelSpec = str | FeatureExtractor | tuple[str, str]
@@ -63,6 +63,7 @@ class FeatureGrid:
         colormap: str = "turbo",
         cache: bool = False,
         cache_dir: str | None = None,
+        dtype: str | torch.dtype = "float32",
     ):
         if basis not in BASES:
             raise ValueError(f"basis must be one of {BASES} (got {basis!r}).")
@@ -72,6 +73,7 @@ class FeatureGrid:
         self.img_size = img_size
         self.pretrained = pretrained
         self.resize_mode = resize_mode
+        self.dtype = resolve_dtype(dtype)
         self.device = torch.device(device or ("cuda" if torch.cuda.is_available() else "cpu"))
         self.basis = basis
         self.outlier_threshold = outlier_threshold
@@ -104,6 +106,7 @@ class FeatureGrid:
                 img_size=self.img_size,
                 pretrained=self.pretrained,
                 resize_mode=self.resize_mode,
+                dtype=self.dtype,
             )
             return label, ex
         # Use the original (usually short) spec as the row label, not the resolved timm id.
@@ -113,6 +116,7 @@ class FeatureGrid:
             img_size=self.img_size,
             pretrained=self.pretrained,
             resize_mode=self.resize_mode,
+            dtype=self.dtype,
         )
         return m, ex
 
@@ -143,7 +147,15 @@ class FeatureGrid:
         # Cached path: resolve per image, batch only the misses through one forward.
         results: list[torch.Tensor | None] = [None] * len(pils)
         keys = [
-            make_key(b, ex.name, self.img_size, self.resize_mode, ex.layers, self.pretrained)
+            make_key(
+                b,
+                ex.name,
+                self.img_size,
+                self.resize_mode,
+                ex.layers,
+                self.pretrained,
+                dtype=str(ex.dtype).removeprefix("torch."),
+            )
             for b in img_bytes
         ]
         misses = []

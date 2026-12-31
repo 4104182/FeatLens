@@ -99,6 +99,12 @@ def _build_parser() -> argparse.ArgumentParser:
     p.add_argument("--no-pretrained", action="store_true", help="Use random weights (debug).")
     p.add_argument("--device", default=None, help="cuda / cpu (default: auto).")
     p.add_argument(
+        "--dtype",
+        default="float32",
+        choices=["float32", "bfloat16", "float16"],
+        help="Forward-pass precision; bfloat16/float16 save memory on large models.",
+    )
+    p.add_argument(
         "--config", default=None, help="YAML with models/layers/img_size/basis defaults."
     )
     return p
@@ -144,6 +150,7 @@ def main(argv: list[str] = None) -> None:
             resize_mode=resize_mode,
             pretrained=pretrained,
             device=args.device,
+            dtype=args.dtype,
             colormap=args.colormap,
             out=args.out,
         )
@@ -161,6 +168,7 @@ def main(argv: list[str] = None) -> None:
             overlay_alpha=args.overlay_alpha,
             pretrained=pretrained,
             device=args.device,
+            dtype=args.dtype,
             resize_mode=resize_mode,
             out=args.out,
         )
@@ -181,6 +189,7 @@ def main(argv: list[str] = None) -> None:
             seed=tuple(args.seed) if args.seed else None,
             pretrained=pretrained,
             device=args.device,
+            dtype=args.dtype,
             resize_mode=resize_mode,
             out=args.out,
         )
@@ -191,6 +200,7 @@ def main(argv: list[str] = None) -> None:
         img_size=img_size,
         pretrained=pretrained,
         device=args.device,
+        dtype=args.dtype,
         resize_mode=resize_mode,
         method=args.method,
         k=args.k,

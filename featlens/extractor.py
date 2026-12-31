@@ -7,6 +7,7 @@ the single contract the visualization layer consumes. Derived from the proven
 
 from __future__ import annotations
 
+import contextlib
 from collections.abc import Sequence
 from pathlib import Path
 
@@ -16,6 +17,27 @@ import torch.nn as nn
 from .adapters import LoadedModel, load_spec, real_index
 from .preprocess import build_transform, denormalize
 from .tokens import tokens_to_grid
+
+DTYPES = {
+    "float32": torch.float32,
+    "fp32": torch.float32,
+    "bfloat16": torch.bfloat16,
+    "bf16": torch.bfloat16,
+    "float16": torch.float16,
+    "fp16": torch.float16,
+}
+
+
+def resolve_dtype(dtype: str | torch.dtype | None) -> torch.dtype:
+    """Map ``"float32"`` / ``"bfloat16"`` / ``"float16"`` (or a ``torch.dtype``) to a dtype."""
+    if dtype is None:
+        return torch.float32
+    if isinstance(dtype, torch.dtype):
+        if dtype in DTYPES.values():
+            return dtype
+    elif str(dtype).lower() in DTYPES:
+        return DTYPES[str(dtype).lower()]
+    raise ValueError(f"dtype must be one of 'float32', 'bfloat16', 'float16' (got {dtype!r}).")
 
 
 class FeatureExtractor(nn.Module):
@@ -27,9 +49,15 @@ class FeatureExtractor(nn.Module):
         pretrained: bool = True,
         frozen: bool = True,
         resize_mode: str = "squash",
+        dtype: str | torch.dtype = "float32",
         **load_kwargs,
     ):
+        """``dtype`` sets the precision of the forward pass: ``"float32"`` (default), or
+        ``"bfloat16"`` / ``"float16"`` to run under :func:`torch.autocast` and save memory on large
+        backbones. Weights stay in float32, and the returned features are always float32.
+        """
         super().__init__()
+        self.dtype = resolve_dtype(dtype)
         if isinstance(model, LoadedModel):
             self.lm = model
         elif isinstance(model, str):
@@ -108,6 +136,12 @@ class FeatureExtractor(nn.Module):
         self._hook_handles.clear()
 
     # ---- forward ---------------------------------------------------------
+    def autocast(self, device_type: str):
+        """Autocast context for the forward pass (a no-op for float32)."""
+        if self.dtype == torch.float32:
+            return contextlib.nullcontext()
+        return torch.autocast(device_type=device_type, dtype=self.dtype)
+
     def forward(self, images: torch.Tensor) -> torch.Tensor:
         B, C, H, W = images.shape
         if H % self.patch_size != 0 or W % self.patch_size != 0:
@@ -123,11 +157,12 @@ class FeatureExtractor(nn.Module):
         else:
             maps = self._extract_via_hooks(images, h_feat, w_feat)
 
-        return torch.stack(maps, dim=1)  # [B, L, D, h, w]
+        # Hooks capture tokens in the autocast dtype; visualization math stays in float32.
+        return torch.stack(maps, dim=1).float()  # [B, L, D, h, w]
 
     def _run_model(self, images: torch.Tensor, **kwargs):
         inp = images.unsqueeze(2) if self.lm.uses_temporal else images
-        with torch.no_grad():
+        with torch.no_grad(), self.autocast(images.device.type):
             return self.model(inp, **kwargs)
 
     def extract_clip(self, clip: torch.Tensor, n_temporal: int) -> torch.Tensor:
@@ -148,7 +183,7 @@ class FeatureExtractor(nn.Module):
         if prev != "__missing__":
             self.model.out_layers = None
         try:
-            with torch.no_grad():
+            with torch.no_grad(), self.autocast(clip.device.type):
                 self.model(clip)
         finally:
             if prev != "__missing__":
@@ -160,7 +195,7 @@ class FeatureExtractor(nn.Module):
             st = tokens_to_spatiotemporal(self._features[idx], B, n_temporal, h_feat, w_feat, idx)
             maps.append(st)  # [T', B, D, h, w]
         return (
-            torch.stack(maps, dim=1).permute(2, 1, 0, 3, 4, 5).contiguous()
+            torch.stack(maps, dim=1).permute(2, 1, 0, 3, 4, 5).contiguous().float()
         )  # [B, L, T', D, h, w]
 
     def _extract_via_hooks(self, images, h_feat, w_feat) -> list[torch.Tensor]:
@@ -195,7 +230,7 @@ class FeatureExtractor(nn.Module):
         return result
 
     def _extract_callable(self, images, h_feat, w_feat) -> torch.Tensor:
-        with torch.no_grad():
+        with torch.no_grad(), self.autocast(images.device.type):
             tokens = self.lm.feature_fn(self.model, images)
         grid, _ = tokens_to_grid(tokens, images.shape[0], h_feat, w_feat, 0)
         return grid

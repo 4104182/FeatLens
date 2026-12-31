@@ -6,6 +6,14 @@ All notable changes to **FeatLens** are documented here. The format is based on
 
 ## [Unreleased]
 
+### Added
+- `dtype=` (`"float32"` default, `"bfloat16"`, `"float16"`) on `FeatureExtractor`, `FeatureGrid`,
+  `grid` / `visualize` / `compare` / `batch`, `video`, `correspond` and `attention`, and `--dtype`
+  on the CLI: the forward pass runs under `torch.autocast`, and features come back as float32. On
+  an RTX 4090 at 1022 px, DINOv2 ViT-L/14 runs about 4× faster with near-identical maps (mean
+  per-patch cosine ≥ 0.9995 to float32). The feature cache keys on the precision
+  ([#45](https://github.com/turhancan97/FeatLens/issues/45)).
+
 ## [0.5.0] - 2026-12-18
 
 ### Added

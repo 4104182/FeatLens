@@ -65,11 +65,13 @@ def attention(
     pretrained: bool = True,
     device: str | None = None,
     resize_mode: str = "squash",
+    dtype: str | torch.dtype = "float32",
 ):
     """Attention-rollout heatmap for a timm ViT, up to ``layer``.
 
     Returns the saved path (or the figure); with ``return_data=True`` a dict with the ``rollout``
-    ``[h, w]`` map in ``[0, 1]``.
+    ``[h, w]`` map in ``[0, 1]``. ``dtype="bfloat16"`` or ``"float16"`` runs the model under
+    autocast to save memory.
     """
     from PIL import Image
 
@@ -77,7 +79,12 @@ def attention(
         model
         if isinstance(model, FeatureExtractor)
         else FeatureExtractor(
-            model, layers=[layer], img_size=img_size, pretrained=pretrained, resize_mode=resize_mode
+            model,
+            layers=[layer],
+            img_size=img_size,
+            pretrained=pretrained,
+            resize_mode=resize_mode,
+            dtype=dtype,
         )
     )
     if ex.lm.mode != "hook" or ex.lm.uses_temporal:
@@ -96,7 +103,7 @@ def attention(
 
     def _mk(i):
         def hook(_m, inp, _out):
-            captured[i] = inp[0].detach().cpu()
+            captured[i] = inp[0].detach().float().cpu()
 
         return hook
 
@@ -117,7 +124,7 @@ def attention(
     try:
         pil = Image.open(image).convert("RGB")
         t = ex.transform(pil).unsqueeze(0).to(dev)
-        with torch.no_grad():
+        with torch.no_grad(), ex.autocast(t.device.type):
             ex.model(t)
     finally:
         for h in handles:

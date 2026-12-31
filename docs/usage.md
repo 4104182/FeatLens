@@ -102,6 +102,46 @@ fl.grid([...], "wide.jpg", resize_mode="crop")
     `FeatureGrid(interpolation_size=…)` is separate — it only upscales the rendered tiles, not the
     model input.
 
+## Precision (`dtype`)
+
+By default the model runs in float32. Pass `dtype="bfloat16"` or `dtype="float16"` to run the
+forward pass under `torch.autocast`, which is much faster on recent GPUs:
+
+```python
+fl.visualize("dinov2_vitl14", "img.jpg", layers=[5, 11, 23], img_size=1022, dtype="bfloat16")
+```
+
+```bash
+featlens --models dinov2_vitl14 --images img.jpg --img-size 1022 --dtype bfloat16 --out g.png
+```
+
+The weights stay in float32 and the extracted features are cast back to float32, so PCA,
+k-means and cosine similarity always run in full precision. Every function that loads a model
+takes `dtype` (`grid`, `visualize`, `compare`, `batch`, `video`, `correspond`, `attention`,
+`FeatureGrid`, `FeatureExtractor`).
+
+On an RTX 4090 at 1022 px, one image (DINOv2 ViT-B/14 and ViT-L/14):
+
+| `dtype` | forward pass | extra GPU memory during the pass | agreement with float32 (mean cosine per patch) |
+|---|---|---|---|
+| `float32` | 75 / 220 ms | 173 / 755 MiB | — |
+| `bfloat16` | 16 / 58 ms | 112 / 671 MiB | 0.9995 or higher |
+| `float16` | 16 / 59 ms | 112 / 671 MiB | 0.9999 or higher |
+
+The rendered maps look the same. A few patches can differ more (the lowest per-patch cosine was
+0.975 with bfloat16), so colors may shift slightly at region borders. Memory savings are modest,
+because the weights stay in float32. `bfloat16` is the safer choice; `float16` is a little more
+precise but can overflow on models with very large activations.
+
+!!! note
+    - **Older GPUs** without bfloat16 support (V100, T4) raise an error with `dtype="bfloat16"`;
+      use `dtype="float16"` there.
+    - **On CPU**, use `bfloat16`. It is rarely faster than float32, and with older PyTorch
+      (before about 2.4) CPU `float16` falls back to float32 with a warning.
+    - A **`FeatureExtractor` you pass in** keeps the `dtype` it was created with; the `dtype=`
+      argument of `FeatureGrid`, `correspond` or `attention` only applies to models they load
+      themselves, as with `img_size` and `layers`.
+
 ## Layers
 
 `layers=[2, 5, 8, 11]` selects **transformer block indices** (0-based, **negatives allowed**,
