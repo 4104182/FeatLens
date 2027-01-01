@@ -7,6 +7,10 @@ time offsets of each scene's captions in the joined video.
 """
 
 import json
+
+
+def _reject_json_constant(value: str) -> None:
+    raise ValueError(f"Non-finite JSON constant not allowed: {value}")
 import sys
 from pathlib import Path
 
@@ -26,7 +30,7 @@ def main():
     offset, n, lines = 0.0, 0, []
     for spec in specs:
         scene, dur = spec.rsplit(":", 1)
-        for start, end, text in json.loads((LOG / f"{scene}.json").read_text()):
+        for start, end, text in json.loads((LOG / f"{scene}.json").read_text(), parse_constant=_reject_json_constant):
             n += 1
             lines += [str(n), f"{ts(offset + start)} --> {ts(offset + end)}", text, ""]
         offset += float(dur)
