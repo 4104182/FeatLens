@@ -80,7 +80,7 @@ def synthesize(text: str, voice: str = VOICE):
             chunks.append(audio)
             offset += len(audio) / SAMPLE_RATE
         sf.write(wav, np.concatenate(chunks), SAMPLE_RATE)
-        meta.write_text(json.dumps({"text": text, "words": words}))
+        meta.write_text(json.dumps({"text": text, "words": words}, allow_nan=False))
     words = json.loads(meta.read_text(), parse_constant=_reject_json_constant)["words"]
     return wav, sf.info(str(wav)).duration, words
 
@@ -152,5 +152,5 @@ class NarratedScene(Scene):
             self.captions += [(start + s, start + e, txt) for s, e, txt in chunks]
             CAPTION_LOG.mkdir(parents=True, exist_ok=True)
             (CAPTION_LOG / f"{type(self).__name__}.json").write_text(
-                json.dumps(self.captions, indent=1)
+                json.dumps(self.captions, indent=1, allow_nan=False)
             )

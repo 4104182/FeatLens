@@ -72,7 +72,7 @@ def method_tiles():
     save(CLUSTER_RGB[methods.kmeans_labels(fmap, 6)], OUT / "methods" / "kmeans.png")
     save(methods.colorize(fmap, "foreground"), OUT / "methods" / "foreground.png")
     save(methods.colorize(fmap, "saliency"), OUT / "methods" / "saliency.png")
-    (OUT / "methods" / "seed.json").write_text(json.dumps({"seed": seed, "grid": fmap.shape[0]}))
+    (OUT / "methods" / "seed.json").write_text(json.dumps({"seed": seed, "grid": fmap.shape[0]}, allow_nan=False))
 
 
 def correspondence():
@@ -95,7 +95,7 @@ def correspondence():
                 "grid": [h, w],
                 "similarity": float(res["similarity"][0, row, col]),
             }
-        )
+        , allow_nan=False)
     )
     print(f"correspond: seed {seed} -> match cell ({row}, {col}) of {h}x{w}")
 
@@ -115,7 +115,7 @@ def compare_backbones():
             methods.colorize(last_layer(spec, IMAGES / "market.jpg", 1024), "pca"),
             OUT / "compare" / f"{spec}.png",
         )
-    (OUT / "compare" / "models.json").write_text(json.dumps(models))
+    (OUT / "compare" / "models.json").write_text(json.dumps(models, allow_nan=False))
 
 
 def visualize_row():
