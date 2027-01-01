@@ -17,6 +17,10 @@ from __future__ import annotations
 
 import hashlib
 import json
+
+
+def _reject_json_constant(value: str) -> None:
+    raise ValueError(f"Non-finite JSON constant not allowed: {value}")
 import re
 from contextlib import contextmanager
 from pathlib import Path
@@ -77,7 +81,7 @@ def synthesize(text: str, voice: str = VOICE):
             offset += len(audio) / SAMPLE_RATE
         sf.write(wav, np.concatenate(chunks), SAMPLE_RATE)
         meta.write_text(json.dumps({"text": text, "words": words}))
-    words = json.loads(meta.read_text())["words"]
+    words = json.loads(meta.read_text(), parse_constant=_reject_json_constant)["words"]
     return wav, sf.info(str(wav)).duration, words
 
 

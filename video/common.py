@@ -1,6 +1,10 @@
 """Shared helpers for the explainer scenes."""
 
 import json
+
+
+def _reject_json_constant(value: str) -> None:
+    raise ValueError(f"Non-finite JSON constant not allowed: {value}")
 import sys
 from pathlib import Path
 
@@ -37,7 +41,7 @@ def image(path, height=None, width=None):
 
 
 def load_json(path):
-    return json.loads(Path(path).read_text())
+    return json.loads(Path(path).read_text(), parse_constant=_reject_json_constant)
 
 
 def point_on(img_mob, xy):
