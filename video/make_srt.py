@@ -7,6 +7,7 @@ time offsets of each scene's captions in the joined video.
 """
 
 import json
+import math
 
 
 def _reject_json_constant(value: str) -> None:
@@ -30,10 +31,20 @@ def main():
     offset, n, lines = 0.0, 0, []
     for spec in specs:
         scene, dur = spec.rsplit(":", 1)
-        for start, end, text in json.loads((LOG / f"{scene}.json").read_text(), parse_constant=_reject_json_constant):
+        if not scene or "/" in scene or "\\" in scene or scene in {".", ".."} or ".." in scene:
+            raise ValueError(f"Invalid scene name: {scene!r}")
+        dur_val = float(dur)
+        if not math.isfinite(dur_val) or dur_val < 0:
+            raise ValueError(f"Invalid duration for scene {scene!r}: {dur!r}")
+        caption_path = (LOG / f"{scene}.json").resolve()
+        if caption_path.parent != LOG.resolve():
+            raise ValueError(f"Invalid scene name: {scene!r}")
+        for start, end, text in json.loads(
+            caption_path.read_text(encoding="utf-8"), parse_constant=_reject_json_constant
+        ):
             n += 1
             lines += [str(n), f"{ts(offset + start)} --> {ts(offset + end)}", text, ""]
-        offset += float(dur)
+        offset += dur_val
     out.write_text("\n".join(lines), encoding="utf-8")
     print(f"wrote {out} ({n} subtitles)")
 
