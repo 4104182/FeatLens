@@ -37,13 +37,15 @@ def framed(img, side, frame=2):
 def add_input(
     figure, source, out, tile_top, tile_side, title_rows, gap, center_y=None, sample="layer 2"
 ):
-    fig = Image.open(ROOT / figure).convert("RGB")
+    with Image.open(ROOT / figure) as raw_fig:
+        fig = raw_fig.convert("RGB")
     W, H = fig.size
     margin = 20
     canvas = Image.new("RGB", (margin + tile_side + gap + W, H), "white")
     canvas.paste(fig, (margin + tile_side + gap, 0))
     top = tile_top if center_y is None else center_y - tile_side // 2
-    canvas.paste(framed(Image.open(ROOT / source), tile_side), (margin, top))
+    with Image.open(ROOT / source) as raw_src:
+        canvas.paste(framed(raw_src, tile_side), (margin, top))
     t0, t1 = title_rows
     title_bottom = t1 if center_y is None else top - (tile_top - t1)
     f = font_for_height(t1 - t0, sample)
