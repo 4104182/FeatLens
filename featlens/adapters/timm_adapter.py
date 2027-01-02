@@ -29,12 +29,14 @@ def load(identifier: str, img_size: int = 224, pretrained: bool = True) -> Loade
     model.eval()
 
     blocks = getattr(model, "blocks", None)
-    if blocks is None:
+    if blocks is None or not hasattr(blocks, "__len__"):
         raise ValueError(
             f"timm model '{identifier}' has no `.blocks` (not a standard ViT). "
             "Use the custom backend with an explicit hook target for this model."
         )
     num_blocks = len(blocks)
+    if num_blocks <= 0:
+        raise ValueError(f"timm model '{identifier}' has empty `.blocks`.")
     embed_dim = int(getattr(model, "embed_dim", model.num_features))
     patch_size = infer_patch_size(model)
     if patch_size is None:
