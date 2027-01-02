@@ -20,6 +20,8 @@ _STRING_BACKENDS = {
 
 
 def load_spec(spec: str, img_size: int = 224, pretrained: bool = True, **kwargs) -> LoadedModel:
+    if isinstance(img_size, bool) or not isinstance(img_size, int) or img_size <= 0:
+        raise ValueError(f"img_size must be a positive integer, got {img_size!r}.")
     backend, ident = resolve_spec(spec)
     if backend not in _STRING_BACKENDS:
         raise ValueError(
