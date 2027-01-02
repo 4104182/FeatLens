@@ -37,6 +37,18 @@ class LoadedModel:
     extra: dict = field(default_factory=dict)
 
 
+def _validate_square_patch_size(value) -> int:
+    if isinstance(value, (tuple, list)):
+        if len(value) != 2 or value[0] != value[1]:
+            raise ValueError(f"Only square patch sizes are supported, got {value}.")
+        size = int(value[0])
+    else:
+        size = int(value)
+    if size <= 0:
+        raise ValueError(f"Invalid patch size {size} (expected > 0).")
+    return size
+
+
 def infer_patch_size(model: nn.Module) -> int | None:
     """Infer a square ViT patch size from a model's patch_embed, if present."""
     patch_embed = getattr(model, "patch_embed", None)
@@ -44,19 +56,11 @@ def infer_patch_size(model: nn.Module) -> int | None:
         return None
     patch_size = getattr(patch_embed, "patch_size", None)
     if patch_size is not None:
-        if isinstance(patch_size, (tuple, list)):
-            if len(patch_size) != 2 or patch_size[0] != patch_size[1]:
-                raise ValueError(f"Only square patch sizes are supported, got {patch_size}.")
-            return int(patch_size[0])
-        return int(patch_size)
+        return _validate_square_patch_size(patch_size)
     proj = getattr(patch_embed, "proj", None)
     kernel_size = getattr(proj, "kernel_size", None)
     if kernel_size is not None:
-        if isinstance(kernel_size, (tuple, list)):
-            if len(kernel_size) != 2 or kernel_size[0] != kernel_size[1]:
-                raise ValueError(f"Only square patch sizes are supported, got {kernel_size}.")
-            return int(kernel_size[0])
-        return int(kernel_size)
+        return _validate_square_patch_size(kernel_size)
     return None
 
 
