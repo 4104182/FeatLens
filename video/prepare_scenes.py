@@ -86,7 +86,8 @@ def correspondence():
     d = OUT / "correspond"
     d.mkdir(parents=True, exist_ok=True)
     for src, name in [(a, "photo"), (b, "watercolor")]:  # squash, as FeatLens does
-        Image.open(src).convert("RGB").resize((TILE, TILE), Image.LANCZOS).save(d / f"{name}.png")
+        with Image.open(src) as im:
+            im.convert("RGB").resize((TILE, TILE), Image.LANCZOS).save(d / f"{name}.png")
     (d / "match.json").write_text(
         json.dumps(
             {
@@ -132,12 +133,12 @@ def visualize_row():
 
 
 def vjepa_frames():
-    gif = Image.open(EX / "vjepa_video_compare.gif")
     d = OUT / "vjepa"
     d.mkdir(parents=True, exist_ok=True)
-    for i in range(gif.n_frames):
-        gif.seek(i)
-        gif.convert("RGB").save(d / f"frame_{i}.png")
+    with Image.open(EX / "vjepa_video_compare.gif") as gif:
+        for i in range(gif.n_frames):
+            gif.seek(i)
+            gif.convert("RGB").save(d / f"frame_{i}.png")
 
 
 if __name__ == "__main__":
