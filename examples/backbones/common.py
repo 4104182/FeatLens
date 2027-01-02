@@ -40,7 +40,12 @@ def cache_dir() -> Path:
 
 def download(url: str, filename: str) -> Path:
     """Download ``url`` into the cache once and return the local path."""
-    dest = cache_dir() / filename
+    if not filename or filename in (".", "..") or Path(filename).name != filename or "/" in filename or "\\" in filename:
+        raise ValueError(f"Invalid cache filename: {filename!r}")
+    base = cache_dir().resolve()
+    dest = (base / filename).resolve()
+    if dest.parent != base:
+        raise ValueError(f"Invalid cache filename: {filename!r}")
     if not dest.exists():
         print(f"Downloading {url} -> {dest}")
         torch.hub.download_url_to_file(url, str(dest), progress=True)
