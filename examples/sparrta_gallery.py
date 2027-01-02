@@ -83,15 +83,19 @@ def pca_maps(spec, img_size: int, device: str) -> dict:
 def figure(scene: str, tiles: list, out: Path) -> None:
     cols = 7
     fig, axes = plt.subplots(2, cols, figsize=(cols * 2.2, 2 * 2.45))
-    panels = [("input", np.asarray(Image.open(SCENES[scene]).convert("RGB")))] + tiles
-    for ax, (title, img) in zip(axes.ravel(), panels, strict=True):
-        ax.imshow(img, interpolation="nearest")
-        ax.set_title(title, fontsize=10)
-        ax.set_xticks([])
-        ax.set_yticks([])
-    fig.tight_layout(pad=0.6)
-    fig.savefig(out, dpi=150, bbox_inches="tight")
-    plt.close(fig)
+    try:
+        with Image.open(SCENES[scene]) as im:
+            input_rgb = np.asarray(im.convert("RGB"))
+        panels = [("input", input_rgb)] + tiles
+        for ax, (title, img) in zip(axes.ravel(), panels, strict=True):
+            ax.imshow(img, interpolation="nearest")
+            ax.set_title(title, fontsize=10)
+            ax.set_xticks([])
+            ax.set_yticks([])
+        fig.tight_layout(pad=0.6)
+        fig.savefig(out, dpi=150, bbox_inches="tight")
+    finally:
+        plt.close(fig)
     print(f"wrote {out}")
 
 
