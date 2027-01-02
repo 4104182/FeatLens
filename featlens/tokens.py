@@ -25,16 +25,20 @@ def tokens_to_grid(
     distillation) are detected via ``N - h*w`` and stripped; the first prefix token
     is returned as the CLS token when present. The embed dim ``D`` is inferred.
     """
+    if h_feat <= 0 or w_feat <= 0:
+        raise ValueError(
+            f"Layer {layer_idx}: h_feat and w_feat must be positive, got ({h_feat}, {w_feat})."
+        )
     if token_tensor.dim() == 4:
-        if token_tensor.shape[0] != batch:
-            raise ValueError(
-                f"Layer {layer_idx}: expected batch {batch}, got {token_tensor.shape[0]}."
-            )
         token_tensor = token_tensor.flatten(2).transpose(1, 2).contiguous()
     elif token_tensor.dim() != 3:
         raise ValueError(
             f"Layer {layer_idx}: expected a rank-3 [B,N,D] or rank-4 [B,D,h,w] tensor, "
             f"got shape {list(token_tensor.shape)}."
+        )
+    if token_tensor.shape[0] != batch:
+        raise ValueError(
+            f"Layer {layer_idx}: expected batch {batch}, got {token_tensor.shape[0]}."
         )
 
     num_patches = h_feat * w_feat
@@ -70,10 +74,19 @@ def tokens_to_spatiotemporal(
     ``tokens_to_grid`` would wrongly strip the extra time steps as "prefix"; this splits them
     instead, returning ``[n_temporal, B, D, h, w]`` (one dense grid per temporal token).
     """
+    if n_temporal <= 0 or h_feat <= 0 or w_feat <= 0:
+        raise ValueError(
+            f"Layer {layer_idx}: n_temporal, h_feat, and w_feat must be positive, "
+            f"got ({n_temporal}, {h_feat}, {w_feat})."
+        )
     if token_tensor.dim() != 3:
         raise ValueError(
             f"Layer {layer_idx}: spatiotemporal reshape expects [B, N, D], got "
             f"{list(token_tensor.shape)}."
+        )
+    if token_tensor.shape[0] != batch:
+        raise ValueError(
+            f"Layer {layer_idx}: expected batch {batch}, got {token_tensor.shape[0]}."
         )
     seq_len = int(token_tensor.shape[1])
     embed_dim = int(token_tensor.shape[2])
