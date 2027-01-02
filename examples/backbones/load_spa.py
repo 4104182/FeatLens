@@ -20,7 +20,12 @@ PREFIX = "model.img_backbone."
 SKIP = ("decoder", "head", "upsample", "mask", "readout")
 
 
+ARCHS = {"b": "vit_base_patch16_224", "l": "vit_large_patch16_224"}
+
+
 def load(img_size: int = 224, size: str = "b"):
+    if size not in ARCHS:
+        raise ValueError(f"Unsupported SPA size {size!r}; expected one of {sorted(ARCHS)}")
     from huggingface_hub import hf_hub_download
     from safetensors.torch import load_file
 
@@ -31,7 +36,7 @@ def load(img_size: int = 224, size: str = "b"):
         if k.startswith(PREFIX) and not any(s in k for s in SKIP)
     }
 
-    arch = {"b": "vit_base_patch16_224", "l": "vit_large_patch16_224"}[size]
+    arch = ARCHS[size]
     lm = timm_adapter.load(arch, img_size=img_size, pretrained=False)
     resample_pos_embed(state, lm.model)
     check_state_dict(lm.model.load_state_dict(state, strict=False), allowed_missing=("head.",))
