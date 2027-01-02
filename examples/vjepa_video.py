@@ -31,7 +31,14 @@ def sampled_frames(path, n):
     """Decode a clip and uniformly sample ``n`` frames (matches what ``featlens.video`` feeds)."""
     import imageio.v3 as iio  # from the featlens[video] extra
 
-    frames = [Image.fromarray(f).convert("RGB") for f in iio.imiter(path)]
+    if n <= 0:
+        raise ValueError(f"n must be positive, got {n}.")
+    frames = []
+    for f in iio.imiter(path):
+        with Image.fromarray(f) as im:
+            frames.append(im.convert("RGB"))
+    if not frames:
+        raise ValueError(f"No frames decoded from {path!r}.")
     idx = np.linspace(0, len(frames) - 1, n).round().astype(int)
     return [frames[i] for i in idx]
 
