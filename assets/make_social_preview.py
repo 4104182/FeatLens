@@ -37,7 +37,8 @@ for i, c in enumerate(PALETTE):
     d.rectangle([i * W // 8, H - band, (i + 1) * W // 8, H], fill=c)
 
 # --- logo, unchanged (only scaled, aspect kept) ------------------------------------------
-logo = Image.open("assets/logo.png").convert("RGBA")
+with Image.open("assets/logo.png") as raw_logo:
+    logo = raw_logo.convert("RGBA")
 logo = logo.resize((150, 150), Image.LANCZOS)
 img.paste(logo, (64, 70), logo)
 
@@ -80,7 +81,10 @@ X0 = W - 64 - (2 * S + GAP)
 for k, (path, lab, col) in enumerate(tiles):
     r, c = divmod(k, 2)
     x, yy = X0 + c * (S + GAP), Y0 + r * (S + GAP + 34)
-    t = Image.open(path).convert("RGB").resize((S, S), Image.LANCZOS if k == 0 else Image.NEAREST)
+    with Image.open(path) as raw_tile:
+        t = raw_tile.convert("RGB").resize(
+            (S, S), Image.LANCZOS if k == 0 else Image.NEAREST
+        )
     mask = Image.new("L", (S, S), 0)
     ImageDraw.Draw(mask).rounded_rectangle([0, 0, S - 1, S - 1], radius=18, fill=255)
     img.paste(t, (x, yy), mask)
