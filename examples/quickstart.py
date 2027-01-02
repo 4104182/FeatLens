@@ -221,26 +221,27 @@ def _resnet_gallery():
     names = [("cat_hires", "Cat"), ("peacock", "Peacock"), ("market", "Market")]
     ex = FeatureExtractor(lm, img_size=768)
     fig, axes = plt.subplots(2, len(names), figsize=(13.2, 9.2))
+    try:
+        for c, (stem, label) in enumerate(names):
+            img_path = IMAGES / f"{stem}.jpg"
+            with Image.open(img_path) as im:
+                src = ex.denormalize(ex.transform(im.convert("RGB")))
+            feats = ex.forward(ex.load_images([img_path]))  # [1, 1, D, h, w]
+            rgb = methods.colorize(feats[0, 0].permute(1, 2, 0), "pca")
 
-    for c, (stem, label) in enumerate(names):
-        img_path = IMAGES / f"{stem}.jpg"
-        with Image.open(img_path).convert("RGB") as pil:
-            src = ex.denormalize(ex.transform(pil))
-        feats = ex.forward(ex.load_images([img_path]))  # [1, 1, D, h, w]
-        rgb = methods.colorize(feats[0, 0].permute(1, 2, 0), "pca")
+            axes[0, c].imshow(src)
+            axes[0, c].set_title(label, fontsize=12)
+            axes[1, c].imshow(rgb, interpolation="nearest")
+            for r in range(2):
+                axes[r, c].set_xticks([])
+                axes[r, c].set_yticks([])
 
-        axes[0, c].imshow(src)
-        axes[0, c].set_title(label, fontsize=12)
-        axes[1, c].imshow(rgb, interpolation="nearest")
-        for r in range(2):
-            axes[r, c].set_xticks([])
-            axes[r, c].set_yticks([])
-
-    axes[0, 0].set_ylabel("source", fontsize=12)
-    axes[1, 0].set_ylabel("ResNet-50 layer -1", fontsize=12)
-    fig.tight_layout(pad=1.0)
-    fig.savefig(HERE / "resnet50.png", dpi=200, bbox_inches="tight")
-    plt.close(fig)
+        axes[0, 0].set_ylabel("source", fontsize=12)
+        axes[1, 0].set_ylabel("ResNet-50 layer -1", fontsize=12)
+        fig.tight_layout(pad=1.0)
+        fig.savefig(HERE / "resnet50.png", dpi=200, bbox_inches="tight")
+    finally:
+        plt.close(fig)
 
 
 _resnet_gallery()
