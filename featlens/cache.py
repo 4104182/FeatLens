@@ -12,12 +12,15 @@ from __future__ import annotations
 
 import hashlib
 import os
+import re
+import tempfile
 from collections.abc import Sequence
 from pathlib import Path
 
 import torch
 
 DEFAULT_MAX_BYTES = 2 * 1024**3  # 2 GiB cap so the cache can't balloon after heavy use
+_VALID_KEY_RE = re.compile(r"^[A-Za-z0-9][A-Za-z0-9._-]*$")
 
 
 def default_cache_dir() -> Path:
@@ -67,27 +70,42 @@ class FeatureCache:
         self.max_bytes = default_max_bytes() if max_bytes is None else int(max_bytes)
 
     def _path(self, key: str) -> Path:
+        if not isinstance(key, str) or not _VALID_KEY_RE.fullmatch(key):
+            raise ValueError(f"Invalid cache key: {key!r}")
         return self.dir / f"{key}.pt"
 
     def get(self, key: str) -> torch.Tensor | None:
         p = self._path(key)
-        if not p.exists():
-            return None
+        flags = os.O_RDONLY | getattr(os, "O_NOFOLLOW", 0)
         try:
-            tensor = torch.load(p, map_location="cpu", weights_only=True)
+            fd = os.open(p, flags)
+        except OSError:
+            return None  # missing or symlink -> treat as a miss
+        try:
+            with os.fdopen(fd, "rb") as f:
+                tensor = torch.load(f, map_location="cpu", weights_only=True)
+                try:
+                    target = f.fileno() if os.utime in os.supports_fd else p
+                    os.utime(target, None)  # bump mtime for LRU eviction
+                except OSError:
+                    pass
         except Exception:
             return None  # corrupt / unsafe / partial write -> treat as a miss
-        try:
-            os.utime(p, None)  # bump mtime so frequently-used entries survive eviction (LRU)
-        except OSError:
-            pass
         return tensor
 
     def put(self, key: str, tensor: torch.Tensor) -> None:
-        tmp = self._path(key).with_suffix(".pt.tmp")
-        torch.save(tensor.detach().cpu(), tmp)
         path = self._path(key)
-        os.replace(tmp, path)  # atomic so readers never see a partial file
+        fd, tmp_name = tempfile.mkstemp(prefix=f".{key}.", suffix=".pt.tmp", dir=self.dir)
+        tmp = Path(tmp_name)
+        try:
+            with os.fdopen(fd, "wb") as f:
+                torch.save(tensor.detach().cpu(), f)
+                f.flush()
+                os.fsync(f.fileno())
+            os.replace(tmp, path)  # atomic so readers never see a partial file
+        except BaseException:
+            tmp.unlink(missing_ok=True)
+            raise
         self._evict(keep=path)
 
     def _evict(self, keep: Path | None = None) -> None:
