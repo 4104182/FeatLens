@@ -271,7 +271,10 @@ class FeatureGrid:
 
         if isinstance(images, (str, Path)):
             images = [images]
-        pils = [Image.open(p).convert("RGB") for p in images]
+        pils = []
+        for p in images:
+            with Image.open(p) as im:
+                pils.append(im.convert("RGB"))
         img_bytes = [self._read_bytes(p) for p in images] if self._cache is not None else None
 
         n_rows = len(self._models)
@@ -356,27 +359,34 @@ class FeatureGrid:
             figsize=(figscale * n_cols, figscale * tile_h * n_rows),
             squeeze=False,
         )
-        for r in range(n_rows):
-            for c in range(n_cols):
-                ax = axes[r][c]
-                ax.imshow(tiles[r][c])
-                ax.set_xticks([])
-                ax.set_yticks([])
-                if r == 0:
-                    ax.set_title(f"layer {col_labels[c]}", fontsize=11)
-                if c == 0:
-                    ax.set_ylabel(row_labels[r], fontsize=11)
-        fig.tight_layout()
-        # A readable scale for the methods whose colors carry meaning.
-        if self.method == "cosine":
-            methods.cosine_colorbar(fig, axes.ravel().tolist(), self.colormap)
-        elif self.method == "saliency":
-            methods.saliency_colorbar(fig, axes.ravel().tolist(), self.colormap)
-        elif self.method == "kmeans":
-            methods.kmeans_legend(fig, self.k)
-        if out_path:
-            Path(out_path).parent.mkdir(parents=True, exist_ok=True)
-            fig.savefig(out_path, dpi=200, bbox_inches="tight")
-            plt.close(fig)
-            return str(out_path)
-        return fig
+        closed = False
+        try:
+            for r in range(n_rows):
+                for c in range(n_cols):
+                    ax = axes[r][c]
+                    ax.imshow(tiles[r][c])
+                    ax.set_xticks([])
+                    ax.set_yticks([])
+                    if r == 0:
+                        ax.set_title(f"layer {col_labels[c]}", fontsize=11)
+                    if c == 0:
+                        ax.set_ylabel(row_labels[r], fontsize=11)
+            fig.tight_layout()
+            # A readable scale for the methods whose colors carry meaning.
+            if self.method == "cosine":
+                methods.cosine_colorbar(fig, axes.ravel().tolist(), self.colormap)
+            elif self.method == "saliency":
+                methods.saliency_colorbar(fig, axes.ravel().tolist(), self.colormap)
+            elif self.method == "kmeans":
+                methods.kmeans_legend(fig, self.k)
+            if out_path:
+                Path(out_path).parent.mkdir(parents=True, exist_ok=True)
+                fig.savefig(out_path, dpi=200, bbox_inches="tight")
+                plt.close(fig)
+                closed = True
+                return str(out_path)
+            return fig
+        except BaseException:
+            if not closed:
+                plt.close(fig)
+            raise
