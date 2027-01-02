@@ -29,7 +29,21 @@ def load(identifier: str, img_size: int = 224, pretrained: bool = True) -> Loade
     num_blocks = int(getattr(cfg, "num_hidden_layers", 0))
     if num_blocks <= 0:
         raise ValueError(f"Could not infer depth for HF model '{identifier}'.")
-    patch_size = int(getattr(cfg, "patch_size", 16))
+    raw_patch_size = getattr(cfg, "patch_size", 16)
+    if isinstance(raw_patch_size, (tuple, list)):
+        if len(raw_patch_size) != 2 or raw_patch_size[0] != raw_patch_size[1]:
+            raise ValueError(
+                f"Only square patch sizes are supported for HF model '{identifier}', "
+                f"got {raw_patch_size!r}."
+            )
+        raw_patch_size = raw_patch_size[0]
+    if raw_patch_size is None:
+        raise ValueError(f"Could not infer patch size for HF model '{identifier}'.")
+    patch_size = int(raw_patch_size)
+    if patch_size <= 0:
+        raise ValueError(
+            f"Invalid patch size {patch_size} for HF model '{identifier}' (expected > 0)."
+        )
 
     # Prefer the model's image processor normalization if available.
     mean, std = IMAGENET_MEAN, IMAGENET_STD
