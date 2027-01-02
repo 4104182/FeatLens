@@ -113,9 +113,13 @@ class FeatureExtractor(nn.Module):
 
     # ---- hooks -----------------------------------------------------------
     def _register_hooks(self):
-        for idx in self.layers:
-            module = self.lm.hook_module_fn(self.model, idx)
-            self._hook_handles.append(module.register_forward_hook(self._make_hook(idx)))
+        try:
+            for idx in self.layers:
+                module = self.lm.hook_module_fn(self.model, idx)
+                self._hook_handles.append(module.register_forward_hook(self._make_hook(idx)))
+        except BaseException:
+            self.remove_hooks()
+            raise
 
     def _make_hook(self, layer_idx: int):
         store = self._features
