@@ -42,7 +42,9 @@ def load(img_size: int = 224, repo_dir: str | None = None):
         from vggt.models.vggt import VGGT  # importable once repo_dir is on sys.path
 
         model = VGGT()
-        model.load_state_dict(torch.load(download(CHECKPOINT, "vggt_1b.pt"), map_location="cpu"))
+        model.load_state_dict(
+            torch.load(download(CHECKPOINT, "vggt_1b.pt"), map_location="cpu", weights_only=True)
+        )
         return _PatchEncoder(model.eval())
 
     lm = external_adapter.load(
