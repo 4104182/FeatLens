@@ -30,7 +30,8 @@ from palette import (
 )
 from voiceover import NarratedScene  # noqa: E402
 
-DATA = np.load(ASSETS / "cat_dino.npz")
+with np.load(ASSETS / "cat_dino.npz") as _data:
+    DATA = {k: _data[k] for k in _data.files}
 CAT = DATA["image"]  # [224, 224, 3] uint8, the model input
 GRID_N = 14
 
