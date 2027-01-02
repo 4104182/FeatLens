@@ -122,7 +122,8 @@ def attention(
         handles.append(drop.register_forward_hook(_mk(i)))
 
     try:
-        pil = Image.open(image).convert("RGB")
+        with Image.open(image) as im:
+            pil = im.convert("RGB")
         t = ex.transform(pil).unsqueeze(0).to(dev)
         with torch.no_grad(), ex.autocast(t.device.type):
             ex.model(t)
@@ -177,26 +178,33 @@ def _compose(ex, pil, heat, colormap, overlay, overlay_alpha, layer, out):
     right = (1 - overlay_alpha) * src + overlay_alpha * heat_up if overlay else heat_up
 
     fig, axes = plt.subplots(1, 2, figsize=(8, 4))
-    axes[0].imshow(np.clip(src, 0, 1))
-    axes[0].set_title("source", fontsize=11)
-    axes[1].imshow(np.clip(right, 0, 1))
-    axes[1].set_title(f"attention rollout (→ layer {layer})", fontsize=11)
-    for ax in axes:
-        ax.set_xticks([])
-        ax.set_yticks([])
-    fig.tight_layout()
-    methods.scalar_colorbar(
-        fig,
-        [axes[1]],
-        colormap,
-        vmin=0.0,
-        vmax=1.0,
-        label="attention (rollout)",
-        ticks=[0.0, 0.5, 1.0],
-    )
-    if out:
-        Path(out).parent.mkdir(parents=True, exist_ok=True)
-        fig.savefig(out, dpi=200, bbox_inches="tight")
-        plt.close(fig)
-        return str(out)
-    return fig
+    closed = False
+    try:
+        axes[0].imshow(np.clip(src, 0, 1))
+        axes[0].set_title("source", fontsize=11)
+        axes[1].imshow(np.clip(right, 0, 1))
+        axes[1].set_title(f"attention rollout (→ layer {layer})", fontsize=11)
+        for ax in axes:
+            ax.set_xticks([])
+            ax.set_yticks([])
+        fig.tight_layout()
+        methods.scalar_colorbar(
+            fig,
+            [axes[1]],
+            colormap,
+            vmin=0.0,
+            vmax=1.0,
+            label="attention (rollout)",
+            ticks=[0.0, 0.5, 1.0],
+        )
+        if out:
+            Path(out).parent.mkdir(parents=True, exist_ok=True)
+            fig.savefig(out, dpi=200, bbox_inches="tight")
+            plt.close(fig)
+            closed = True
+            return str(out)
+        return fig
+    except BaseException:
+        if not closed:
+            plt.close(fig)
+        raise
