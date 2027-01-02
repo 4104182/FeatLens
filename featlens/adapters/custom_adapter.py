@@ -59,11 +59,17 @@ def load(
         nblocks = num_blocks or 0
     else:
         module_list = getattr(model, hook_target, None)
-        if module_list is None or not hasattr(module_list, "__getitem__"):
+        if (
+            module_list is None
+            or not hasattr(module_list, "__getitem__")
+            or not hasattr(module_list, "__len__")
+        ):
             raise ValueError(
                 f"hook_target '{hook_target}' is not a ModuleList attribute on the model."
             )
         nblocks = len(module_list)
+        if nblocks <= 0:
+            raise ValueError(f"hook_target '{hook_target}' is empty.")
 
         def hook_fn(m: nn.Module, idx: int) -> nn.Module:
             return getattr(m, hook_target)[real_index(idx, nblocks)]
