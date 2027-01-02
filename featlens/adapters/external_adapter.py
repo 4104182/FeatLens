@@ -46,20 +46,29 @@ def load(
             f"External repo dir not found: {repo_dir!r}. Pass the path (e.g. $VGGT_REPO) "
             "to the cloned model repository."
         )
-    if repo_dir not in sys.path:
+    added_to_path = repo_dir not in sys.path
+    if added_to_path:
         sys.path.insert(0, repo_dir)
 
-    model = builder()
-    if not isinstance(model, nn.Module):
-        raise TypeError(f"builder() must return an nn.Module, got {type(model).__name__}.")
+    try:
+        model = builder()
+        if not isinstance(model, nn.Module):
+            raise TypeError(f"builder() must return an nn.Module, got {type(model).__name__}.")
 
-    return custom_adapter.load(
-        model,
-        patch_size=patch_size,
-        hook_target=hook_target,
-        feature_fn=feature_fn,
-        num_blocks=num_blocks,
-        mean=mean,
-        std=std,
-        name=name,
-    )
+        return custom_adapter.load(
+            model,
+            patch_size=patch_size,
+            hook_target=hook_target,
+            feature_fn=feature_fn,
+            num_blocks=num_blocks,
+            mean=mean,
+            std=std,
+            name=name,
+        )
+    except BaseException:
+        if added_to_path:
+            try:
+                sys.path.remove(repo_dir)
+            except ValueError:
+                pass
+        raise
