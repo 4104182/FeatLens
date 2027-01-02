@@ -80,26 +80,30 @@ def _heatmap(fb, seed):
 def _frame(src, fb, seed):
     sx, sy = seed[0] * DISP, seed[1] * DISP
     fig, axes = plt.subplots(1, 2, figsize=(7.2, 3.4))
-    axes[0].imshow(np.clip(src, 0, 1))
-    axes[0].set_title("source (click to move seed)", fontsize=11)
-    axes[1].imshow(np.clip(_heatmap(fb, seed), 0, 1))
-    axes[1].set_title("cosine similarity", fontsize=11)
-    for ax in axes:
-        ax.scatter([sx], [sy], s=200, marker="*", c="white", edgecolors="black", linewidths=1.3)
-        ax.set_xticks([])
-        ax.set_yticks([])
-    fig.tight_layout()
-    methods.cosine_colorbar(fig, [axes[1]], COLORMAP)
     buf = BytesIO()
-    fig.savefig(buf, format="png", dpi=110, bbox_inches="tight")
-    plt.close(fig)
+    try:
+        axes[0].imshow(np.clip(src, 0, 1))
+        axes[0].set_title("source (click to move seed)", fontsize=11)
+        axes[1].imshow(np.clip(_heatmap(fb, seed), 0, 1))
+        axes[1].set_title("cosine similarity", fontsize=11)
+        for ax in axes:
+            ax.scatter([sx], [sy], s=200, marker="*", c="white", edgecolors="black", linewidths=1.3)
+            ax.set_xticks([])
+            ax.set_yticks([])
+        fig.tight_layout()
+        methods.cosine_colorbar(fig, [axes[1]], COLORMAP)
+        fig.savefig(buf, format="png", dpi=110, bbox_inches="tight")
+    finally:
+        plt.close(fig)
     buf.seek(0)
-    return Image.open(buf).convert("RGB")
+    with buf, Image.open(buf) as im:
+        return im.convert("RGB")
 
 
 def main():
     ex = FeatureExtractor(MODEL, layers=[-1], img_size=IMG_SIZE)
-    pil = Image.open(IMAGE).convert("RGB")
+    with Image.open(IMAGE) as im:
+        pil = im.convert("RGB")
     feats = ex(ex.transform(pil).unsqueeze(0)).float().cpu()  # [1, 1, D, h, w]
     fb = rearrange(feats[0, 0], "d h w -> h w d")
     src = _denorm_source(ex, pil)
