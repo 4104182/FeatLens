@@ -12,6 +12,7 @@ from __future__ import annotations
 
 import hashlib
 import os
+import tempfile
 from collections.abc import Sequence
 from pathlib import Path
 
@@ -84,10 +85,21 @@ class FeatureCache:
         return tensor
 
     def put(self, key: str, tensor: torch.Tensor) -> None:
-        tmp = self._path(key).with_suffix(".pt.tmp")
-        torch.save(tensor.detach().cpu(), tmp)
         path = self._path(key)
-        os.replace(tmp, path)  # atomic so readers never see a partial file
+        fd, raw_tmp = tempfile.mkstemp(prefix=f".{path.name}.", suffix=".tmp", dir=self.dir)
+        tmp = Path(raw_tmp)
+        try:
+            try:
+                fh = os.fdopen(fd, "wb")
+            except BaseException:
+                os.close(fd)
+                raise
+            with fh:
+                torch.save(tensor.detach().cpu(), fh)
+            os.replace(tmp, path)  # atomic so readers never see a partial file
+        except BaseException:
+            tmp.unlink(missing_ok=True)
+            raise
         self._evict(keep=path)
 
     def _evict(self, keep: Path | None = None) -> None:
