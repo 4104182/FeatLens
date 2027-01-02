@@ -41,7 +41,7 @@ def image(path, height=None, width=None):
 
 
 def load_json(path):
-    return json.loads(Path(path).read_text(), parse_constant=_reject_json_constant)
+    return json.loads(Path(path).read_text(encoding="utf-8"), parse_constant=_reject_json_constant)
 
 
 def point_on(img_mob, xy):
