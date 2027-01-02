@@ -22,7 +22,12 @@ render scenes.py MethodsScene
 render scenes.py BeyondScene
 render scenes.py CodeScene
 
-case "$QUALITY" in -ql) RES=480p15 ;; -qm) RES=720p30 ;; *) RES=1080p60 ;; esac
+case "$QUALITY" in
+  -ql) RES=480p15 ;;
+  -qm) RES=720p30 ;;
+  -qh) RES=1080p60 ;;
+  *) echo "error: unsupported quality '$QUALITY' (use -ql, -qm, or -qh)" >&2; exit 2 ;;
+esac
 INPUTS=()
 FILTER=""
 SRT_SPECS=()
@@ -34,6 +39,10 @@ for clip in scenes/ColdOpen scenes/TokensScene scene3_pca/PCAScene scenes/Method
   # Each scene's narration ends before its picture does; pad it with silence to exactly the
   # scene's video length so the next scene's audio starts in sync with its picture.
   vdur=$(ffprobe -v error -select_streams v:0 -show_entries stream=duration -of csv=p=0 "$file")
+  if [ -z "$vdur" ]; then
+    echo "error: could not read duration for $file" >&2
+    exit 1
+  fi
   FILTER+="[$i:a]apad,atrim=0:$vdur,asetpts=PTS-STARTPTS[a$i];"
   SRT_SPECS+=("${clip##*/}:$vdur")
   i=$((i + 1))
@@ -47,7 +56,10 @@ python3 "$HERE/make_srt.py" "$SRT" "${SRT_SPECS[@]}"
 # Burn the .srt in with libass (white DejaVu Sans on a translucent black box). Also write a
 # clean copy without burned-in subtitles, for platforms that take the .srt separately.
 STYLE="FontName=DejaVu Sans,FontSize=15,PrimaryColour=&H00F7F5F4,BorderStyle=3,Outline=1.6,OutlineColour=&H55000000,Shadow=0,MarginV=12"
-FILTER+="concat=n=$i:v=1:a=1[v][a];[v]split[v1][v2];[a]asplit[a1][a2];[v1]subtitles=filename='$SRT':force_style='$STYLE'[vs]"
+SRT_ESC="${SRT//\\/\\\\}"
+SRT_ESC="${SRT_ESC//:/\\:}"
+SRT_ESC="${SRT_ESC//\'/\\\'}"
+FILTER+="concat=n=$i:v=1:a=1[v][a];[v]split[v1][v2];[a]asplit[a1][a2];[v1]subtitles=filename='$SRT_ESC':force_style='$STYLE'[vs]"
 ENC=(-c:v libx264 -crf 18 -preset medium -pix_fmt yuv420p -c:a aac -b:a 192k -movflags +faststart)
 ffmpeg -v error -y "${INPUTS[@]}" -filter_complex "$FILTER" \
   -map "[vs]" -map "[a1]" "${ENC[@]}" "$HERE/renders/featlens_explainer.mp4" \
