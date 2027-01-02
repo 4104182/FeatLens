@@ -25,10 +25,14 @@ def get_robust_pca(
     if remove_first_component:
         colors_min = colors.min(dim=0).values
         colors_max = colors.max(dim=0).values
-        tmp = (colors - colors_min) / (colors_max - colors_min)
+        tmp = (colors - colors_min) / (colors_max - colors_min + 1e-8)
         fg_mask = tmp[..., 0] < 0.2
-        reduction_mat = torch.pca_lowrank(features[fg_mask], q=3, niter=20)[2]
-        colors = features @ reduction_mat
+        fg_count = int(fg_mask.sum())
+        if 3 <= fg_count < features.shape[0]:
+            reduction_mat = torch.pca_lowrank(features[fg_mask], q=3, niter=20)[2]
+            colors = features @ reduction_mat
+        else:
+            fg_mask = torch.ones_like(colors[:, 0]).bool()
     else:
         fg_mask = torch.ones_like(colors[:, 0]).bool()
 
