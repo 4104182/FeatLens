@@ -7,6 +7,7 @@ SigLIP / CLIP / ImageNet checkpoints are all fed correctly without any runtime r
 
 from __future__ import annotations
 
+import math
 from collections.abc import Sequence
 
 import numpy as np
@@ -39,7 +40,26 @@ def resolve_mean_std(norm) -> tuple[Sequence[float], Sequence[float]]:
             raise ValueError(f"Unknown normalization '{norm}'. Use one of {list(_NAMED)}.")
         return _NAMED[norm]
     if isinstance(norm, (tuple, list)) and len(norm) == 2:
-        return [float(x) for x in norm[0]], [float(x) for x in norm[1]]
+        raw_mean, raw_std = norm
+        if not isinstance(raw_mean, Sequence) or isinstance(raw_mean, (str, bytes)):
+            raise ValueError(f"Unsupported normalization spec: {norm!r}")
+        if not isinstance(raw_std, Sequence) or isinstance(raw_std, (str, bytes)):
+            raise ValueError(f"Unsupported normalization spec: {norm!r}")
+        mean = [float(x) for x in raw_mean]
+        std = [float(x) for x in raw_std]
+        if not mean or len(mean) != len(std):
+            raise ValueError(
+                "Normalization mean and std must be non-empty and the same length, "
+                f"got {len(mean)} and {len(std)}."
+            )
+        if any(not math.isfinite(x) for x in mean) or any(
+            not math.isfinite(x) or x <= 0 for x in std
+        ):
+            raise ValueError(
+                "Normalization mean must be finite and std must be finite and > 0, "
+                f"got mean={mean!r}, std={std!r}."
+            )
+        return mean, std
     raise ValueError(f"Unsupported normalization spec: {norm!r}")
 
 
