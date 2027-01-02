@@ -79,9 +79,21 @@ def synthesize(text: str, voice: str = VOICE):
                     words.append([t.text, t.whitespace, offset + t.start_ts, offset + t.end_ts])
             chunks.append(audio)
             offset += len(audio) / SAMPLE_RATE
-        sf.write(wav, np.concatenate(chunks), SAMPLE_RATE)
-        meta.write_text(json.dumps({"text": text, "words": words}, allow_nan=False))
-    words = json.loads(meta.read_text(), parse_constant=_reject_json_constant)["words"]
+        if not chunks:
+            raise ValueError(f"TTS pipeline produced no audio for text: {text!r}")
+        try:
+            sf.write(wav, np.concatenate(chunks), SAMPLE_RATE)
+            meta.write_text(
+                json.dumps({"text": text, "words": words}, allow_nan=False),
+                encoding="utf-8",
+            )
+        except BaseException:
+            wav.unlink(missing_ok=True)
+            meta.unlink(missing_ok=True)
+            raise
+    words = json.loads(meta.read_text(encoding="utf-8"), parse_constant=_reject_json_constant)[
+        "words"
+    ]
     return wav, sf.info(str(wav)).duration, words
 
 
