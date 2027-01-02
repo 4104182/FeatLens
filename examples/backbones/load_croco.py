@@ -39,6 +39,10 @@ class _Encoder(nn.Module):
 
 
 def load(img_size: int = 224, version: str = "v1", repo_dir: str | None = None):
+    if version not in CHECKPOINTS:
+        raise ValueError(
+            f"Unsupported CroCo version {version!r}; expected one of {sorted(CHECKPOINTS)}"
+        )
     repo_dir = repo_dir or require_repo("CROCO_REPO", "https://github.com/naver/croco")
     url = CHECKPOINTS[version]
 
