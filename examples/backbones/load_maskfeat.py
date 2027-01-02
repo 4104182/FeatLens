@@ -80,6 +80,8 @@ def load(img_size: int = 224):
         weights_only=False,
         pickle_module=_PICKLE,
     )
+    if not isinstance(ckpt, dict) or not isinstance(ckpt.get("state_dict"), dict):
+        raise ValueError("Expected MaskFeat checkpoint dict containing a 'state_dict' mapping")
     state = to_timm(ckpt["state_dict"])
 
     lm = timm_adapter.load("vit_base_patch16_224", img_size=img_size, pretrained=False)
