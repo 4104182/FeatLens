@@ -43,7 +43,7 @@ def main():
     image = (ex.denormalize(x[0]) * 255).clip(0, 255).astype(np.uint8)
 
     out = ROOT / "assets" / "cat_dino.npz"
-    out.parent.mkdir(exist_ok=True)
+    out.parent.mkdir(parents=True, exist_ok=True)
     np.savez(
         out,
         image=image,
@@ -54,7 +54,8 @@ def main():
         rgb_naive=naive.reshape(h, w, 3).numpy(),
         outlier=outlier.numpy(),
     )
-    Image.fromarray(image).save(ROOT / "assets" / "cat_224.png")
+    with Image.fromarray(image) as im:
+        im.save(ROOT / "assets" / "cat_224.png")
     print(f"wrote {out}: D={d}, grid={h}x{w}, outliers={int(outlier.sum())}/{h * w}")
 
 
