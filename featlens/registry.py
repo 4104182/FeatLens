@@ -68,9 +68,17 @@ def resolve_spec(spec: str) -> tuple[str, str]:
     Explicit ``backend:ident`` wins. Otherwise V-JEPA names route to ``hub``,
     registry names map to their timm id, and anything else is treated as a raw timm id.
     """
+    if not isinstance(spec, str) or not spec.strip():
+        raise ValueError(f"Model spec must be a non-empty string, got {spec!r}.")
+    spec = spec.strip()
     if ":" in spec:
         head, rest = spec.split(":", 1)
         if head in _BACKENDS:
+            rest = rest.strip()
+            if not rest:
+                raise ValueError(
+                    f"Model spec '{spec}' is missing an identifier after '{head}:'."
+                )
             return head, rest
     if spec in VJEPA_ENTRYPOINTS:
         return "hub", spec
