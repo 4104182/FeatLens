@@ -58,7 +58,11 @@ def _load_frames(src, n_frames):
     paths = _sample(_expand_images(src), n_frames)
     if not paths:
         raise FileNotFoundError(f"No frames found for {src!r}.")
-    return [Image.open(pp).convert("RGB") for pp in paths]
+    loaded = []
+    for pp in paths:
+        with Image.open(pp) as img:
+            loaded.append(img.convert("RGB"))
+    return loaded
 
 
 def _interp_rgb(rgb: np.ndarray, size: int, method: str) -> np.ndarray:
@@ -174,20 +178,22 @@ def _filmstrip(tiles, layer_labels, n_steps, out):
 
     n_rows = len(tiles)
     fig, axes = plt.subplots(n_rows, n_steps, figsize=(2.2 * n_steps, 2.3 * n_rows), squeeze=False)
-    for r in range(n_rows):
-        for c in range(n_steps):
-            ax = axes[r][c]
-            ax.imshow(tiles[r][c])
-            ax.set_xticks([])
-            ax.set_yticks([])
-            if r == 0:
-                ax.set_title(f"frame {c}", fontsize=10)
-            if c == 0:
-                ax.set_ylabel(f"layer {layer_labels[r]}", fontsize=10)
-    fig.tight_layout()
-    Path(out).parent.mkdir(parents=True, exist_ok=True)
-    fig.savefig(out, dpi=150, bbox_inches="tight")
-    plt.close(fig)
+    try:
+        for r in range(n_rows):
+            for c in range(n_steps):
+                ax = axes[r][c]
+                ax.imshow(tiles[r][c])
+                ax.set_xticks([])
+                ax.set_yticks([])
+                if r == 0:
+                    ax.set_title(f"frame {c}", fontsize=10)
+                if c == 0:
+                    ax.set_ylabel(f"layer {layer_labels[r]}", fontsize=10)
+        fig.tight_layout()
+        Path(out).parent.mkdir(parents=True, exist_ok=True)
+        fig.savefig(out, dpi=150, bbox_inches="tight")
+    finally:
+        plt.close(fig)
     return str(out)
 
 
