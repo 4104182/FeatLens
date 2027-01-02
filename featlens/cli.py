@@ -10,6 +10,9 @@ Examples::
 from __future__ import annotations
 
 import argparse
+import math
+import os
+import stat
 from pathlib import Path
 
 
@@ -113,12 +116,48 @@ def _build_parser() -> argparse.ArgumentParser:
 def _load_config(path: str) -> dict:
     import yaml
 
-    with open(path) as f:
-        return yaml.safe_load(f) or {}
+    flags = (
+        os.O_RDONLY
+        | getattr(os, "O_NOFOLLOW", 0)
+        | getattr(os, "O_NONBLOCK", 0)
+        | getattr(os, "O_CLOEXEC", 0)
+    )
+    fd = os.open(path, flags)
+    try:
+        st = os.fstat(fd)
+        if not stat.S_ISREG(st.st_mode):
+            raise OSError(f"Config path is not a regular file: {path}")
+        fh = os.fdopen(fd, "r", encoding="utf-8")
+    except BaseException:
+        os.close(fd)
+        raise
+    with fh:
+        loaded = yaml.safe_load(fh)
+    if loaded is None:
+        return {}
+    if not isinstance(loaded, dict):
+        raise ValueError(f"Config file must contain a YAML mapping: {path}")
+    return loaded
+
+
+def _validate_args(args: argparse.Namespace) -> None:
+    if not math.isfinite(args.overlay_alpha) or not 0.0 <= args.overlay_alpha <= 1.0:
+        raise SystemExit("--overlay-alpha must be a finite number in [0, 1].")
+    if args.seed is not None and not all(math.isfinite(v) for v in args.seed):
+        raise SystemExit("--seed values must be finite numbers.")
+    if args.k < 1:
+        raise SystemExit("--k must be >= 1.")
+    if args.n_frames < 1:
+        raise SystemExit("--n-frames must be >= 1.")
+    if args.img_size < 1:
+        raise SystemExit("--img-size must be >= 1.")
+    if args.topk < 1:
+        raise SystemExit("--topk must be >= 1.")
 
 
 def main(argv: list[str] = None) -> None:
     args = _build_parser().parse_args(argv)
+    _validate_args(args)
     cfg = _load_config(args.config) if args.config else {}
 
     models = args.models or cfg.get("models")
