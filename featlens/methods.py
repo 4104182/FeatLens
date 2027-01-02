@@ -137,9 +137,13 @@ def kmeans_labels(fmap: torch.Tensor, k: int = 6, iters: int = 25, seed: int = 0
     centers = x[torch.randint(0, n, (1,), generator=g)]
     while centers.shape[0] < k:
         d2 = torch.cdist(x, centers).min(dim=1).values ** 2
-        probs = d2 / (d2.sum() + 1e-12)
+        total = d2.sum()
+        if float(total) <= 0.0:
+            break
+        probs = d2 / total
         idx = torch.multinomial(probs, 1, generator=g)
         centers = torch.cat([centers, x[idx]], dim=0)
+    k = int(centers.shape[0])
 
     labels = torch.zeros(n, dtype=torch.long)
     for _ in range(iters):
