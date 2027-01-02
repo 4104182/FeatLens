@@ -147,7 +147,8 @@ def _video_filmstrip():
     import numpy as np
     from PIL import Image
 
-    src = Image.open(IMAGES / "market.jpg").convert("RGB")
+    with Image.open(IMAGES / "market.jpg") as raw_src:
+        src = raw_src.convert("RGB")
     W, H = src.size
     cw, n = int(W * 0.55), 6
     crops = []
