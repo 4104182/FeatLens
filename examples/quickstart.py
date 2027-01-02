@@ -35,16 +35,20 @@ def _compare_models():
 
     models = [("dino_vitb16", "DINO"), ("dinov2_vitb14", "DINOv2"), ("clip_large_openai", "CLIP")]
     fig, axes = plt.subplots(1, 3, figsize=(12, 4.3))
-    for ax, (spec, label) in zip(axes.ravel(), models, strict=True):
-        ex = FeatureExtractor(spec, layers=[-1], img_size=448)
-        feats = ex.forward(ex.load_images([IMAGES / "cat_hires.jpg"]))  # [1, 1, D, h, w]
-        ax.imshow(methods.colorize(feats[0, 0].permute(1, 2, 0), "pca"), interpolation="nearest")
-        ax.set_title(label, fontsize=14)
-        ax.set_xticks([])
-        ax.set_yticks([])
-    fig.tight_layout(pad=1.2)
-    fig.savefig(HERE / "compare_models.png", dpi=150, bbox_inches="tight")
-    plt.close(fig)
+    try:
+        for ax, (spec, label) in zip(axes.ravel(), models, strict=True):
+            ex = FeatureExtractor(spec, layers=[-1], img_size=448)
+            feats = ex.forward(ex.load_images([IMAGES / "cat_hires.jpg"]))  # [1, 1, D, h, w]
+            ax.imshow(
+                methods.colorize(feats[0, 0].permute(1, 2, 0), "pca"), interpolation="nearest"
+            )
+            ax.set_title(label, fontsize=14)
+            ax.set_xticks([])
+            ax.set_yticks([])
+        fig.tight_layout(pad=1.2)
+        fig.savefig(HERE / "compare_models.png", dpi=150, bbox_inches="tight")
+    finally:
+        plt.close(fig)
 
 
 _compare_models()
