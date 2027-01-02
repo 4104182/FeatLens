@@ -83,7 +83,9 @@ def on_method_change(method):
 
 
 def _tmp_png() -> str:
-    return tempfile.NamedTemporaryFile(suffix=".png", delete=False).name
+    fd, path = tempfile.mkstemp(suffix=".png")
+    os.close(fd)
+    return path
 
 
 def _seed_caption(seed) -> str:
@@ -110,6 +112,10 @@ def render_view(image, model, layer, method, k, seed):
             device=None,
         )
     except Exception as e:  # e.g. layer index out of range for a 12-block ViT-S/B
+        try:
+            os.unlink(out)
+        except OSError:
+            pass
         raise gr.Error(f"{type(e).__name__}: {e}") from e
     return out
 
@@ -152,6 +158,10 @@ def render_correspond(image_a, image_b, model, layer, seed, topk):
             out=out,
         )
     except Exception as e:
+        try:
+            os.unlink(out)
+        except OSError:
+            pass
         raise gr.Error(f"{type(e).__name__}: {e}") from e
     return out
 
