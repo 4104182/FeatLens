@@ -8,6 +8,8 @@ Adapted from ``FrozenBackbone``.
 
 from __future__ import annotations
 
+import os
+import stat
 from pathlib import Path
 
 import torch
@@ -106,11 +108,27 @@ def load(
     encoder = loaded[0] if isinstance(loaded, (tuple, list)) else loaded
 
     if ckpt_path:
-        payload = torch.load(Path(ckpt_path).expanduser(), map_location="cpu")
+        flags = (
+            os.O_RDONLY
+            | getattr(os, "O_NOFOLLOW", 0)
+            | getattr(os, "O_NONBLOCK", 0)
+            | getattr(os, "O_CLOEXEC", 0)
+        )
+        fd = os.open(Path(ckpt_path).expanduser(), flags)
+        try:
+            st = os.fstat(fd)
+            if not stat.S_ISREG(st.st_mode):
+                raise ValueError(f"Checkpoint path must be a regular file: {ckpt_path!r}")
+            fh = os.fdopen(fd, "rb")
+        except BaseException:
+            os.close(fd)
+            raise
+        with fh:
+            payload = torch.load(fh, map_location="cpu", weights_only=True)
         encoder.load_state_dict(_extract_encoder_state(payload), strict=False)
     elif pretrained:
         url = f"{_BASE_URL}/{_OFFICIAL_CKPT[entrypoint]}"
-        payload = torch.hub.load_state_dict_from_url(url, map_location="cpu")
+        payload = torch.hub.load_state_dict_from_url(url, map_location="cpu", weights_only=True)
         encoder.load_state_dict(_extract_encoder_state(payload), strict=False)
     encoder.eval()
 
