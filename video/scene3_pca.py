@@ -35,7 +35,8 @@ from voiceover import NarratedScene  # noqa: E402
 config.background_color = BACKGROUND
 FONT = "DejaVu Sans"
 
-DATA = np.load(HERE / "assets" / "cat_dino.npz")
+with np.load(HERE / "assets" / "cat_dino.npz") as _data:
+    DATA = {k: _data[k] for k in _data.files}
 GRID_N = 14
 CLOUD_C = np.array([-3.5, 0.55, 0])
 GRID_C = np.array([3.45, 0.55, 0])
